@@ -5,7 +5,7 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const PUBLIC = /^(index\.html|(js|css|fonts)\/[\w.-]+)$/;
+const PUBLIC = /^(index\.html|(js|css|fonts|vendor)\/[\w.-]+)$/;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
 
 export const serve = (port) => new Promise((ok) => {

@@ -7,6 +7,7 @@ import { GROUPS, MEALS, mealAt, openAt, timeFor } from "./food.js";
 import { SIZES, seedOf } from "./boards.js";
 import { findPlaces, blur } from "./places.js";
 import { demoTown, DEMO_START, DEMO_TOWNS, stepToward } from "./demo.js";
+import { loadThree, createCity } from "./city.js";
 import { space, island, bun, badge, icon, die, arrow, wheel } from "./art.js";
 
 const $ = (s) => document.querySelector(s);
@@ -14,6 +15,7 @@ const app = $("#app"), box = $("#ask");
 const ONLY_DEMO = document.documentElement.hasAttribute("data-only-demo");
 const KEY = { real: "deedwalk.v2", demo: "deedwalk.demo.v2" };
 const OLD_KEY = "deedwalk.v1";
+const VIEW_KEY = "deedwalk.view";
 const SPACE_NAMES = { start: "Start", wheel: "Wheel space", choice: "Your choice" };
 
 // Names come from a public map anyone can edit, so they are always escaped.
@@ -28,6 +30,10 @@ let watchId = null;
 let mealChoice = null; // null follows the clock
 let busy = "", error = "", note = "", noteBad = false, walking = false, saveFailed = false;
 let demo = { skipped: 0, here: DEMO_START };
+let flat = false; // the flat map instead of the 3D city
+try { flat = localStorage.getItem(VIEW_KEY) === "flat"; } catch { /* storage is off */ }
+let no3d = ""; // why 3D isn't available here, if it isn't
+let city = null, cityBoard = null, loading = false;
 
 const now = () => Date.now() + (mode === "demo" ? demo.skipped : 0);
 const meal = () => mealChoice || mealAt(new Date(now()));
@@ -122,17 +128,69 @@ function say(text, bad = false) {
 
 function mapHtml() {
   const { board } = state, lit = good();
-  const ways = state.phase === "fork" && !walking ? board.spots[state.pos].next : [];
+  const open = walking ? [] : ways();
   return `<svg class="map" id="map" viewBox="0 0 ${board.w} ${board.h}" role="group" aria-label="Board of ${esc(board.city)}">
     ${island(board, seedOf(board.city))}
     ${board.spots.map((s, i) => {
       const own = Boolean(s.place && owns(state, s.place.id)), off = Boolean(s.place && !lit.has(i));
-      const pick = !walking && ((state.phase === "choose" && s.place && !off) || ways.includes(i));
+      const pick = !walking && ((state.phase === "choose" && s.place && !off) || open.includes(i));
       const label = `${s.place ? `${s.place.name}, ${GROUPS[s.place.group].name}` : SPACE_NAMES[s.type]}${own ? ", collected" : ""}${off ? `, not for ${meal()}` : ""}${i === state.target ? ", your destination" : ""}`;
       return `<g class="spot${pick ? " pick" : ""}" data-spot="${i}" role="button" tabindex="0" aria-label="${esc(label)}" transform="translate(${s.x} ${s.y})">
         ${i === state.target && !walking || pick ? '<circle class="ring" cy="2" r="24"/>' : ""}${space(s, { own, off })}</g>`;
     }).join("")}
     <g id="me">${bun.replace("<svg", '<svg x="-15" y="-32" width="30" height="33"')}</g></svg>`;
+}
+
+/* ---------- the 3D city ---------- */
+
+const stageHtml = () => `<section class="stage" id="stage" aria-label="3D view of ${esc(state.board.city)}"><p class="loading" id="loading" ${city && cityBoard === state.board ? "hidden" : ""}>Building your city…</p>
+  <div class="views"><button id="overview">${city?.view === "map" ? "Back to street" : "See whole map"}</button><button id="flat">Flat map</button></div></section>`;
+
+function dropCity() { city?.dispose(); city = cityBoard = null; }
+
+function give3dUp(why) {
+  no3d = why; dropCity(); flat = true;
+  if (!walking) draw();
+}
+
+const ways = () => (state.phase === "fork" ? state.board.spots[state.pos].next : []);
+
+function showCity(at = state.pos) {
+  const lit = good();
+  const own = new Set(state.board.spots.flatMap((s, i) => (s.place && owns(state, s.place.id) ? [i] : [])));
+  const picks = new Set(walking ? [] : state.phase === "choose" ? lit : ways());
+  city.show({ pos: at, target: walking ? null : state.target, own, lit, picks }, meal());
+  if (!walking && state.phase === "choose" && city.view !== "map") { city.setView("map"); $("#overview").textContent = "Back to street"; }
+}
+
+async function drawCity(at) {
+  if (cityBoard !== state.board) {
+    if (loading) return;
+    loading = true;
+    try {
+      await loadThree();
+      await document.fonts?.load('800 20px Overpass').catch(() => {});
+      await sleep(30); // let the page show its words before the heavy part
+      if (!state?.board || flat) return;
+      dropCity();
+      city = createCity({ board: state.board, seed: seedOf(state.board.city), calm, onTap: tapSpot,
+        onLost: () => give3dUp("The 3D city stopped working, so here is the flat map.") });
+      cityBoard = state.board;
+      city.attach($("#stage")); showCity(at); city.enter();
+      $("#loading").hidden = true;
+    } catch { return give3dUp("This phone can't show the 3D city, so here is the flat map."); }
+    finally { loading = false; }
+    return;
+  }
+  city.attach($("#stage"));
+  showCity(at);
+}
+
+function setFlat(on) {
+  flat = on; no3d = "";
+  try { localStorage.setItem(VIEW_KEY, on ? "flat" : "3d"); } catch { /* storage is off */ }
+  if (on) dropCity();
+  draw();
 }
 
 function placeMe(i) {
@@ -254,21 +312,21 @@ function hello() {
   </div></div>`;
 }
 
-function draw() {
-  if (!state?.board) return hello();
+function draw(at = state?.pos) {
+  if (!state?.board) { dropCity(); return hello(); }
   const active = document.activeElement;
   const focus = active?.id ? `#${active.id}` : active?.dataset?.spot ? `[data-spot="${active.dataset.spot}"]` : active?.dataset?.meal ? `[data-meal="${active.dataset.meal}"]` : null;
-  app.innerHTML = `<div class="game">
+  app.innerHTML = `<div class="game ${flat ? "is-flat" : ""}">
     <header class="top"><div><h1>${esc(state.board.city)}</h1><p>${SIZES[state.board.size].name} board</p></div>
       <div class="purse"><span>${icon("star")}<b>${state.deeds.length}</b><span class="sr"> places collected</span></span><span>${icon("coin")}<b>${state.coins}</b><span class="sr"> coins</span></span></div></header>
     <div class="now">${mealsHtml()}${turnHtml()}</div>
-    ${mapHtml()}
+    ${flat ? `<div class="flat">${mapHtml()}${no3d ? `<p class="small">${no3d}</p>` : '<button id="threed" class="plain">Show the 3D city</button>'}</div>` : stageHtml()}
     <div class="side">${demoHtml()}${setsHtml()}${deedsHtml()}</div>
     ${saveFailed ? '<p class="error" role="alert">This browser is not saving your game. Turn off private browsing to keep it.</p>' : ""}
     ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
     <footer class="foot"><button class="link" id="again" ${busy || walking ? "disabled" : ""}>${esc(busy || (mode === "demo" ? "Leave pretend place" : "New board where I am"))}</button>
     ${mode === "demo" ? "" : '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Places © OpenStreetMap contributors</a>'}</footer></div>`;
-  placeMe(state.pos);
+  if (flat) placeMe(at); else drawCity(at);
   drawAway();
   follow();
   if (focus) $(focus)?.focus({ preventScroll: true });
@@ -326,9 +384,20 @@ async function animate(result, from) {
   state = result.state;
   if (state === before) return;
   save(); // before the animation, so reloading can't undo a turn
-  note = ""; walking = true; draw();
-  if (!calm()) {
-    placeMe(from);
+  note = ""; walking = true; draw(from);
+  if (!calm() && city && !flat && cityBoard === state.board) {
+    const shown = city;
+    shown.stepFrom(from);
+    scrollTo({ top: 0, behavior: "smooth" });
+    await sleep(650);
+    let last = from;
+    for (const i of result.path) {
+      if (city !== shown) break; // switched away mid-walk
+      await shown.hopTo(last, i);
+      last = i;
+    }
+    await sleep(250);
+  } else if (!calm() && flat) {
     await sleep(650);
     for (const i of result.path) {
       placeMe(i);
@@ -339,7 +408,7 @@ async function animate(result, from) {
     await sleep(350);
   }
   walking = false; draw();
-  if (state.phase !== "choose") $(".now").scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
+  if (flat && state.phase !== "choose") $(".now").scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
   const p = targetPlace(state);
   $("#live").textContent = p ? `Go to ${p.name}.` : $(".turn h2").textContent;
 }
@@ -361,7 +430,7 @@ async function openWheel() {
   box.showModal();
   // Shrink any label that would slip under the hub.
   for (const t of box.querySelectorAll("text")) t.style.fontSize = `${10 * Math.min(1, 75 / t.getComputedTextLength())}px`;
-  box.addEventListener("close", () => { draw(); scrollTo({ top: 0 }); }, { once: true });
+  box.addEventListener("close", () => { if (city && state.target != null) city.setView("street"); draw(); scrollTo({ top: 0 }); }, { once: true });
   $("#shut").onclick = () => box.close();
   $("#spin").onclick = async () => {
     const k = randomBelow(slices.length);
@@ -408,12 +477,14 @@ function tapSpot(i) {
   if (walking) return;
   const s = state.board.spots[i], lit = good();
   if (state.phase === "fork" && state.board.spots[state.pos].next.includes(i)) return animate(takeRoad(state, i, lit), state.pos);
-  if (state.phase === "choose" && lit.has(i)) { state = choose(state, i, lit); note = ""; save(); draw(); return scrollTo({ top: 0 }); }
+  if (state.phase === "choose" && lit.has(i)) { state = choose(state, i, lit); note = ""; save(); if (city) city.setView("street"); draw(); return scrollTo({ top: 0 }); }
   say(s.place ? `${s.place.name}: ${s.place.kind}${owns(state, s.place.id) ? ", collected" : ""}${lit.has(i) ? "" : `. Not for ${meal()}, or listed as closed`}.`
     : { start: `Start: ${LAP_COINS} coins each time you pass. Land on it to pick any place.`, wheel: "Wheel space: land here for a free spin.", choice: "Your choice: land here to pick any place." }[s.type]);
 }
 
 const ACTIONS = {
+  flat: () => walking || setFlat(true), threed: () => setFlat(false),
+  overview() { if (!city || walking) return; city.setView(city.view === "map" ? "street" : "map"); $("#overview").textContent = city.view === "map" ? "Back to street" : "See whole map"; },
   start: build, roll: doRoll, wheel: openWheel, collect: doCollect, again: doAgain,
   swap() { state = swap(state, good(), closedNow(targetPlace(state))); if (state.phase !== "wheel") return say("There's nothing else to swap to for this meal.", true); note = ""; save(); draw(); openWheel(); },
   walk() { demo.here = here = stepToward(demo.here, targetPlace(state)); note = ""; save(); draw(); },

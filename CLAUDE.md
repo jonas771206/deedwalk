@@ -7,7 +7,9 @@
 - Preview: `npm run preview` writes `output/preview.html`, one file that only plays pretend places.
 - Publish: GitHub Pages serves the `main` branch, so merging to `main` puts it live. Any https host works too.
 
-Turn and coin rules are in `js/game.js`, meals and opening hours in `js/food.js`, board shapes in `js/boards.js`, place search in `js/places.js`, the screen in `js/app.js`, drawings in `js/art.js`. Keep rules out of `app.js` so they stay testable.
+Turn and coin rules are in `js/game.js`, meals and opening hours in `js/food.js`, board shapes in `js/boards.js`, place search in `js/places.js`, the screen in `js/app.js`, flat drawings in `js/art.js`, the 3D city in `js/city.js`. Keep rules out of `app.js` so they stay testable.
+
+`vendor/three.js` is three.js 0.187.0 (MIT), trimmed with esbuild to the parts `js/city.js` uses and exposed as `window.THREE`. If you need another part, bundle it again from the npm package with that export added. It loads only when the 3D view is shown.
 
 Games are saved on players' phones under `deedwalk.v2`. If the saved shape changes, convert old saves and never reset the 3-hour wait.
 

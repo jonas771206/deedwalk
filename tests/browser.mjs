@@ -23,8 +23,9 @@ const elementsFor = (n, population) => [{ type: "area", id: 1, tags: { name: "Te
   ...Array.from({ length: n }, (_, i) => ({ type: "node", id: i, lat: 40.704 + i * 2e-4, lon: -73.99,
     tags: { ...kinds[i % 6], name: i === 0 ? "<img src=x onerror=window.hacked=1>" : i % 7 === 2 ? `老張牛肉麵館子第${i}號店鋪` : `${i} Very Long Named Eating House` } }))];
 
-async function phone({ places = 11, people = "900", at = "2026-06-01T12:30:00", size = { width: 390, height: 844 }, answer, permissions = ["geolocation"], motion = "reduce" } = {}) {
+async function phone({ places = 11, people = "900", at = "2026-06-01T12:30:00", size = { width: 390, height: 844 }, answer, permissions = ["geolocation"], motion = "reduce", view = "flat" } = {}) {
   const ctx = await browser.newContext({ viewport: size, timezoneId: "UTC", permissions, geolocation: HOME, reducedMotion: motion });
+  if (view === "flat") await ctx.addInitScript(() => localStorage.setItem("deedwalk.view", "flat"));
   const page = await ctx.newPage();
   page.sent = [];
   page.errors = [];
@@ -209,6 +210,58 @@ run("the pretend city plays through, with movement on", async () => {
   assert.deepEqual(p.sent, [], "nothing leaves the phone");
   assert.equal(await saved(p), undefined, "the real game is untouched");
   assert.deepEqual(p.errors, []);
+});
+
+const inCity = (p) => p.waitForFunction(() => document.querySelector("#city") && document.querySelector("#loading").hidden, null, { timeout: 60000 });
+const settle = async (p) => { for (let i = 0; i < 8; i++) { await p.clock.runFor(500); } };
+
+run("the 3D city opens, walks, and shows the shop", async () => {
+  const p = await phone({ view: "3d", motion: "no-preference", places: 120, people: "900000" });
+  await p.click("#start");
+  await p.waitForSelector("#stage");
+  await p.clock.runFor(200); await inCity(p); await settle(p);
+  await p.screenshot({ path: `${shots}a-3d-start.png` });
+  await fix(p, 1);
+  await p.click("#roll");
+  for (let i = 0; i < 24 && !(await p.locator("#collect").count()); i++) { await p.clock.runFor(250); if (i === 5) await p.screenshot({ path: `${shots}b-3d-walk.png` }); }
+  await settle(p);
+  assert.equal((await saved(p)).pos, 2);
+  await p.screenshot({ path: `${shots}c-3d-shop.png` });
+  await p.evaluate(() => { window.frames3d = 0; const raf = requestAnimationFrame; window.requestAnimationFrame = (f) => { window.frames3d++; return raf(f); }; });
+  await settle(p); await settle(p);
+  const drawn = await p.evaluate(() => window.frames3d);
+  await settle(p);
+  assert.equal(await p.evaluate(() => window.frames3d), drawn, "drawing stops when nothing moves");
+  await p.click('[data-meal="dinner"]'); await settle(p);
+  await p.screenshot({ path: `${shots}d-3d-dinner.png` });
+  await p.click("#overview"); await settle(p);
+  await p.screenshot({ path: `${shots}e-3d-map.png` });
+  await p.click("#flat"); await p.waitForSelector("#map");
+  assert.ok(p.sent.every((s) => s.startsWith("https://overpass-api.de/")), "3D loads nothing from outside");
+  assert.deepEqual(p.errors, []);
+});
+
+run("in 3D, your choice is made by tapping a space", async () => {
+  const p = await phone({ view: "3d" });
+  await p.click("#start"); await p.waitForSelector("#stage");
+  await p.evaluate(() => { const v = JSON.parse(localStorage["deedwalk.v2"]); v.state.pos = 9; localStorage["deedwalk.v2"] = JSON.stringify(v); });
+  await p.reload(); await p.clock.runFor(200); await inCity(p); await settle(p);
+  await fix(p, 0); await p.click("#roll"); await settle(p);
+  assert.equal((await saved(p)).phase, "choose");
+  const at = await p.evaluate(() => document.querySelector("#city").spotOnScreen(8));
+  await p.mouse.click(at.x, at.y);
+  await p.waitForSelector("#collect");
+  assert.equal((await saved(p)).target, 8);
+  assert.deepEqual(p.errors, []);
+});
+
+run("without 3D the flat map takes over", async () => {
+  const p = await phone({ view: "3d" });
+  await p.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await p.click("#start"); await p.waitForSelector("#stage"); await p.clock.runFor(200);
+  await p.waitForSelector("#map");
+  await p.click("#roll"); await p.waitForSelector(".turn");
+  assert.match(await p.textContent(".flat"), /can't show the 3D city/);
 });
 
 for (const [width, height] of [[320, 568], [360, 640], [1280, 860]]) run(`fits a ${width} px screen`, async () => {
