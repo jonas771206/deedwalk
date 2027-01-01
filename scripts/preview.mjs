@@ -5,11 +5,11 @@ const text = (p) => readFile(file(p), "utf8");
 const font = async (p) => `data:font/woff2;base64,${(await readFile(file(p))).toString("base64")}`;
 
 let js = "";
-for (const f of ["game", "places", "demo", "art", "app"])
+for (const f of ["food", "boards", "game", "places", "demo", "art", "app"])
   js += (await text(`js/${f}.js`)).replace(/^import [\s\S]*?;$/gm, "").replace(/^export /gm, "");
 let css = await text("css/app.css");
 css = css.replace("../fonts/overpass.woff2", await font("fonts/overpass.woff2")).replace(/@font-face\{[^}]*overpass-ext[^}]*\}\n/, "");
-const about = "A location board game prototype, playing a made-up town. Roll the dice, walk to the shop you land on and collect it. A blue street-sign look with little striped storefronts around a square board. Similar to property-trading board games.";
+const about = "A food-picking board game prototype with made-up restaurants. Choose breakfast, lunch or dinner, roll the dice around a winding island board or spin a wheel, then visit the place to collect it. Bright party-game look with trees, houses and a steamed bun as the player. Boards come in village, town and city sizes.";
 const html = (await text("index.html"))
   .replace('<html lang="en">', '<html lang="en" data-only-demo>')
   .replace("<title>Deedwalk</title>", () => `<title>Deedwalk</title>\n<meta name="claude:search" content="${about}">`)
