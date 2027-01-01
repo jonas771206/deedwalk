@@ -107,6 +107,8 @@ run("the wheel picks a place, and a swap costs coins", async () => {
   await start(p);
   await p.click("#wheel");
   await p.waitForSelector("#disc");
+  const longest = await p.evaluate(() => Math.max(...[...document.querySelectorAll("#disc text")].map((t) => t.getComputedTextLength())));
+  assert.ok(longest <= 76, `labels clear the hub (${longest})`);
   await p.screenshot({ path: `${shots}5-wheel.png` });
   await p.click("#shut");
   assert.equal((await saved(p)).lastRoll, null, "only looking does not spend the turn");

@@ -359,6 +359,8 @@ async function openWheel() {
     <p class="sr">On the wheel: ${places.map((p) => esc(p.name)).join(", ")}.</p>
     <div class="row"><button id="spin">Spin</button><button class="plain" id="shut">Not now</button></div>`;
   box.showModal();
+  // Shrink any label that would slip under the hub.
+  for (const t of box.querySelectorAll("text")) t.style.fontSize = `${10 * Math.min(1, 75 / t.getComputedTextLength())}px`;
   box.addEventListener("close", () => { draw(); scrollTo({ top: 0 }); }, { once: true });
   $("#shut").onclick = () => box.close();
   $("#spin").onclick = async () => {
