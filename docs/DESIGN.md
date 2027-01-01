@@ -10,3 +10,10 @@ The board is a bright island with a winding road of chunky, pressable spaces. Th
 - Words: plain, sentence case. Errors say what happened and what to do next.
 - Movement only answers a tap, and is off when the phone asks for reduced motion.
 - Mario Party is a reference for structure only: winding paths, side roads, special spaces. Do not copy Nintendo's characters, boards, names, sounds or art.
+
+## The 3D city
+- The game opens with the camera flying down to just behind the bun. It follows each hop, and turns to the shop when the bun arrives.
+- Every space has its own shop with the place's real name on the sign. Buildings grow from village to city. The light follows the meal, and windows glow at dinner.
+- The camera must never sit inside a wall: it steps aside or climbs. Draw only while something moves, to spare the battery.
+- The flat map stays. It is the version for screen readers and keyboards, and the fallback when a phone can't show 3D. Anything you can do in 3D must also work there.
+- With reduced motion the camera jumps instead of flying.
