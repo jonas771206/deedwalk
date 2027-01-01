@@ -1,6 +1,6 @@
 # Deedwalk
 
-A board game made of the real shops and restaurants around you. Roll the dice every 3 hours, walk to the place you land on, and collect it.
+Can't decide what to eat? Roll the dice or spin the wheel, go where it sends you, and collect every place you visit. Boards are made from the real cafes and restaurants around you, and bigger cities get bigger boards.
 
 Play: https://jonas771206.github.io/deedwalk/
 

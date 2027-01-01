@@ -1,13 +1,15 @@
 # Deedwalk
 
-A location board game: roll every 3 hours, walk to the real shop you land on, collect it. Plain web files, no build step, no server, no accounts.
+"What should we eat?" as a party board game: roll the dice or spin a wheel every 3 hours, go to the real place it picks, collect it. Plain web files, no build step, no server, no accounts.
 
 - Run: `npm start`, then open http://localhost:8080. Location works there and on https addresses only.
 - Check: `npm run check` (rules, map reading, then a phone-sized browser). Needs Node 22 and Playwright. Screenshots go to `output/shots/`.
-- Preview: `npm run preview` writes `output/preview.html`, one file that only plays the pretend town.
+- Preview: `npm run preview` writes `output/preview.html`, one file that only plays pretend places.
 - Publish: GitHub Pages serves the `main` branch, so merging to `main` puts it live. Any https host works too.
 
-Rules live in `js/game.js`, place search in `js/places.js`, the screen in `js/app.js`, drawings in `js/art.js`. Keep rules out of `app.js` so they stay testable.
+Turn and coin rules are in `js/game.js`, meals and opening hours in `js/food.js`, board shapes in `js/boards.js`, place search in `js/places.js`, the screen in `js/app.js`, drawings in `js/art.js`. Keep rules out of `app.js` so they stay testable.
+
+Games are saved on players' phones under `deedwalk.v2`. If the saved shape changes, convert old saves and never reset the 3-hour wait.
 
 Read before working: [product](docs/PRODUCT.md), [design](docs/DESIGN.md), [security](docs/SECURITY.md), [lessons](tasks/lessons.md). Verify with the `verify-deedwalk` skill.
 
